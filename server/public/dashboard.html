@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Güvenli Sürüş Platformu — Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="dashboard-root">
+
+  <!-- ─── Navbar ─────────────────────────────── -->
+  <nav class="dash-nav">
+    <i class="bi bi-car-front-fill text-primary fs-5"></i>
+    <a href="/dashboard" class="brand">Güvenli Sürüş Platformu</a>
+    <div class="spacer"></div>
+    <span class="live-dot"></span>
+    <span style="font-size:.82rem;color:#8b8fa8" id="liveStatus">Bağlanıyor…</span>
+    <div class="user-badge ms-3">
+      <i class="bi bi-person-circle me-1"></i>
+      <span id="navUsername">—</span>
+      <span id="navRole" class="badge bg-primary ms-2" style="font-size:.7rem"></span>
+    </div>
+    <button class="btn btn-sm btn-outline-success ms-2" id="qrBtn" title="iPhone ile bağlan">
+      <i class="bi bi-qr-code me-1"></i>Mobil QR
+    </button>
+    <button class="btn btn-sm btn-outline-danger ms-2" id="logoutBtn">
+      <i class="bi bi-box-arrow-right"></i>
+    </button>
+  </nav>
+
+  <!-- ─── Toast container ───────────────────── -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <div class="dash-main">
+
+    <!-- ─── Cihaz Seçici ─────────────────────── -->
+    <div class="device-selector">
+      <i class="bi bi-phone fs-5 text-primary"></i>
+      <label style="font-size:.85rem;color:#8b8fa8">Cihaz:</label>
+      <select id="deviceSelect">
+        <option value="">— Cihaz seçin —</option>
+      </select>
+      <button class="btn btn-sm btn-outline-primary" id="addDeviceBtn">
+        <i class="bi bi-plus-circle me-1"></i>Cihaz Ekle
+      </button>
+      <span id="deviceStatus" class="badge bg-secondary" style="font-size:.75rem">Pasif</span>
+    </div>
+
+    <!-- ─── Stat Kartları ────────────────────── -->
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="bi bi-phone"></i></div>
+        <div>
+          <div class="stat-value" id="statDevices">0</div>
+          <div class="stat-label">Kayıtlı Cihaz</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon red"><i class="bi bi-exclamation-triangle"></i></div>
+        <div>
+          <div class="stat-value" id="statAlarms">0</div>
+          <div class="stat-label">Aktif Alarm</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="bi bi-speedometer2"></i></div>
+        <div>
+          <div class="stat-value" id="statAvgSpeed">— <span style="font-size:1rem">km/h</span></div>
+          <div class="stat-label">Ort. Hız (bugün)</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon yellow"><i class="bi bi-graph-up-arrow"></i></div>
+        <div>
+          <div class="stat-value" id="statMaxSpeed">— <span style="font-size:1rem">km/h</span></div>
+          <div class="stat-label">Maks. Hız (bugün)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Grafik + Harita ──────────────────── -->
+    <div class="two-col">
+
+      <!-- İvmeölçer & Jiroskop grafikleri -->
+      <div>
+        <!-- Zaman serisi analiz sonucu -->
+        <div class="ts-box mb-3" id="tsBox">
+          <i class="bi bi-activity text-primary"></i>
+          <span id="tsMsg" style="color:#8b8fa8">Zaman serisi analizi bekleniyor…</span>
+          <span id="tsBadge"></span>
+          <span id="tsZScore" style="font-size:.78rem;color:#8b8fa8;margin-left:auto"></span>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <i class="bi bi-bar-chart-line me-1"></i>İvmeölçer (m/s²)
+            <small class="ms-2" style="font-weight:400;text-transform:none;color:#8b8fa8">— son 50 örnek, canlı</small>
+          </div>
+          <canvas id="accelChart"></canvas>
+        </div>
+
+        <div class="panel mt-3">
+          <div class="panel-title">
+            <i class="bi bi-arrow-repeat me-1"></i>Jiroskop Z — Dönüş Hızı (rad/s)
+          </div>
+          <canvas id="gyroChart"></canvas>
+        </div>
+
+        <div class="panel mt-3">
+          <div class="panel-title">
+            <i class="bi bi-speedometer me-1"></i>Hız (km/h)
+          </div>
+          <canvas id="speedChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Harita -->
+      <div>
+        <div class="panel" style="height:100%;min-height:400px;display:flex;flex-direction:column;">
+          <div class="panel-title">
+            <i class="bi bi-geo-alt me-1"></i>GPS Güzergah Haritası
+          </div>
+          <div id="map" style="flex:1;min-height:350px;"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ─── Alarmlar ──────────────────────────── -->
+    <div class="panel">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <div class="panel-title mb-0">
+          <i class="bi bi-bell-fill me-1 text-danger"></i>Alarm Kayıtları
+        </div>
+        <div class="spacer"></div>
+        <select id="alarmFilter" style="background:#252836;border:1px solid #2a2d3a;color:#e2e8f0;border-radius:6px;padding:4px 10px;font-size:.8rem">
+          <option value="">Tümü</option>
+          <option value="false">Aktif</option>
+          <option value="true">Çözümlendi</option>
+        </select>
+        <button class="btn btn-sm btn-outline-secondary" id="refreshAlarmsBtn">
+          <i class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+
+      <div style="overflow-x:auto">
+        <table class="alarm-table">
+          <thead>
+            <tr>
+              <th>Zaman</th>
+              <th>Cihaz</th>
+              <th>Tür</th>
+              <th>Önem</th>
+              <th>Açıklama</th>
+              <th>Hız</th>
+              <th>Durum</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="alarmTableBody">
+            <tr><td colspan="8" style="text-align:center;color:#8b8fa8;padding:24px">
+              Cihaz seçilerek alarmlar yüklenebilir.
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── Alarm İstatistikleri ──────────────── -->
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title"><i class="bi bi-pie-chart me-1"></i>Alarm Türü Dağılımı</div>
+        <canvas id="alarmTypeChart" style="max-height:200px"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><i class="bi bi-shield-exclamation me-1"></i>Önem Dağılımı</div>
+        <canvas id="alarmSevChart" style="max-height:200px"></canvas>
+      </div>
+    </div>
+
+    <!-- ─── Cihaz Yönetimi (Admin) ────────────── -->
+    <div class="panel" id="deviceMgmtPanel" style="display:none">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <div class="panel-title mb-0">
+          <i class="bi bi-phone-fill me-1"></i>Cihaz Yönetimi
+          <span class="badge bg-primary ms-2" style="font-size:.7rem">Admin</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="alarm-table">
+          <thead>
+            <tr>
+              <th>Cihaz ID</th><th>İsim</th><th>Plaka</th>
+              <th>Sahip</th><th>Son Görülme</th><th>Durum</th><th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="deviceTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /.dash-main -->
+</div><!-- /#dashboard-root -->
+
+<!-- ─── Cihaz Ekle Modal ──────────────────────── -->
+<div id="addDeviceModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;align-items:center;justify-content:center">
+  <div class="panel" style="width:400px;max-width:90vw">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <strong>Yeni Cihaz Ekle</strong>
+      <button class="btn btn-sm btn-outline-secondary" id="closeModalBtn">✕</button>
+    </div>
+    <div class="mb-3">
+      <label style="font-size:.82rem;color:#8b8fa8">Cihaz ID</label>
+      <input id="newDeviceId" class="form-control mt-1" placeholder="ör: SIM-003"
+             style="background:#252836;border-color:#2a2d3a;color:#e2e8f0"/>
+    </div>
+    <div class="mb-3">
+      <label style="font-size:.82rem;color:#8b8fa8">Cihaz Adı</label>
+      <input id="newDeviceName" class="form-control mt-1" placeholder="ör: Araç 1"
+             style="background:#252836;border-color:#2a2d3a;color:#e2e8f0"/>
+    </div>
+    <div class="mb-3">
+      <label style="font-size:.82rem;color:#8b8fa8">Plaka</label>
+      <input id="newPlate" class="form-control mt-1" placeholder="ör: 16 ABC 123"
+             style="background:#252836;border-color:#2a2d3a;color:#e2e8f0"/>
+    </div>
+    <div class="mb-4">
+      <label style="font-size:.82rem;color:#8b8fa8">Araç Marka / Model</label>
+      <input id="newVehicle" class="form-control mt-1" placeholder="ör: Toyota Corolla"
+             style="background:#252836;border-color:#2a2d3a;color:#e2e8f0"/>
+    </div>
+    <button class="btn btn-primary w-100" id="saveDeviceBtn">Kaydet</button>
+    <div id="modalError" class="text-danger small mt-2"></div>
+  </div>
+</div>
+
+<!-- ─── QR Kod Modal ──────────────────────────── -->
+<div id="qrModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center">
+  <div class="panel" style="width:360px;max-width:92vw;text-align:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <strong style="font-size:1rem">📱 iPhone ile Bağlan</strong>
+      <button class="btn btn-sm btn-outline-secondary" id="closeQrBtn">✕</button>
+    </div>
+
+    <!-- QR Resmi -->
+    <div id="qrImageWrap" style="background:#fff;border-radius:12px;padding:16px;display:inline-block;margin-bottom:16px">
+      <div id="qrLoading" style="width:220px;height:220px;display:flex;align-items:center;justify-content:center;color:#666;font-size:.85rem">
+        Yükleniyor…
+      </div>
+      <img id="qrImage" src="" alt="QR Kod" style="display:none;width:220px;height:220px;border-radius:6px"/>
+    </div>
+
+    <!-- Talimatlar -->
+    <div style="font-size:.82rem;color:#8b8fa8;line-height:1.7;margin-bottom:14px">
+      <strong style="color:#e2e8f0">📷 Kameranı aç</strong>, QR kodu tara<br>
+      Safari otomatik açılacak → Giriş yap → Bağlan
+    </div>
+
+    <!-- URL'ler -->
+    <div id="qrUrls" style="background:#0d0f18;border-radius:8px;padding:12px;font-family:monospace;font-size:.75rem;text-align:left;line-height:1.9">
+      <div style="color:#8b8fa8;margin-bottom:4px">Alternatif adresler:</div>
+    </div>
+
+    <!-- Uyarı -->
+    <div style="margin-top:12px;background:rgba(255,193,7,.12);border:1px solid #ffc10755;border-radius:8px;padding:10px;font-size:.77rem;color:#ffc107;line-height:1.6">
+      ⚠️ <strong>"Güvenli değil"</strong> uyarısı gelirse:<br>
+      Safari → <em>Gelişmiş</em> → <em>Web Sitesini Ziyaret Et</em>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Libraries ─────────────────────────────── -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="js/dashboard.js"></script>
+
+<!-- ─── QR Modal Mantığı ─────────────────────── -->
+<script>
+(function () {
+  const qrBtn    = document.getElementById('qrBtn');
+  const qrModal  = document.getElementById('qrModal');
+  const closeQr  = document.getElementById('closeQrBtn');
+  const qrImage  = document.getElementById('qrImage');
+  const qrLoad   = document.getElementById('qrLoading');
+  const qrUrls   = document.getElementById('qrUrls');
+
+  let loaded = false;
+
+  async function openQrModal() {
+    qrModal.style.display = 'flex';
+
+    if (loaded) return; // zaten yüklendi
+
+    try {
+      const token = localStorage.getItem('gsp_token') || '';
+      const res   = await fetch('/api/mobile-info', {
+        headers: token ? { Authorization: 'Bearer ' + token } : {}
+      });
+      const info = await res.json();
+
+      if (info.qrDataUrl) {
+        qrImage.src          = info.qrDataUrl;
+        qrImage.style.display = 'block';
+        qrLoad.style.display  = 'none';
+      } else {
+        qrLoad.textContent = 'QR oluşturulamadı.';
+      }
+
+      // URL listesi
+      if (info.mobileUrls && info.mobileUrls.length > 0) {
+        const lines = info.mobileUrls.map((u, i) => {
+          const tag = i === 0
+            ? '<span style="color:#2ecc71">[mDNS]</span> '
+            : '<span style="color:#74b9ff">[IP] </span> ';
+          return `${tag}<a href="${u}" target="_blank" style="color:#e2e8f0;text-decoration:none">${u}</a>`;
+        }).join('<br>');
+        qrUrls.innerHTML = '<div style="color:#8b8fa8;margin-bottom:4px">Alternatif adresler:</div>' + lines;
+      }
+
+      loaded = true;
+    } catch (e) {
+      qrLoad.textContent = 'Sunucuya bağlanılamadı.';
+    }
+  }
+
+  qrBtn.addEventListener('click', openQrModal);
+  closeQr.addEventListener('click', () => { qrModal.style.display = 'none'; });
+  qrModal.addEventListener('click', (e) => {
+    if (e.target === qrModal) qrModal.style.display = 'none';
+  });
+})();
+</script>
+</body>
+</html>

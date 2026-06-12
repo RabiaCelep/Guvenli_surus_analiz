@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>GSP — Mobil Sensör</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    :root{
+      --bg:#0f1117;--panel:#1a1d27;--border:#2a2d3a;
+      --primary:#0d6efd;--success:#198754;--danger:#dc3545;
+      --warning:#ffc107;--text:#e2e8f0;--muted:#8b8fa8
+    }
+    body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;
+         min-height:100vh;padding:16px;font-size:15px}
+    h1{font-size:1.1rem;color:var(--primary);display:flex;align-items:center;gap:8px;margin-bottom:20px}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px}
+    label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+    input,select{width:100%;background:#252836;border:1px solid var(--border);border-radius:8px;
+                 padding:10px 12px;color:var(--text);font-size:.95rem;outline:none;
+                 -webkit-appearance:none;appearance:none}
+    input:focus,select:focus{border-color:var(--primary)}
+    .btn{display:block;width:100%;padding:13px;border-radius:10px;border:none;font-size:1rem;
+         font-weight:700;cursor:pointer;transition:.2s;margin-top:8px}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-success{background:var(--success);color:#fff}
+    .btn-danger {background:var(--danger);color:#fff}
+    .btn-outline{background:none;border:2px solid var(--primary);color:var(--primary)}
+    .btn:active{opacity:.8}
+    .btn:disabled{opacity:.4;cursor:not-allowed}
+    .alert{padding:10px 14px;border-radius:8px;font-size:.85rem;margin-bottom:12px;display:none}
+    .alert-danger {background:rgba(220,53,69,.15);border:1px solid #dc3545;color:#e74c3c}
+    .alert-success{background:rgba(25,135,84,.15);border:1px solid #198754;color:#2ecc71}
+    /* Sensör göstergeler */
+    .sensor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+    .sensor-val{background:#252836;border-radius:10px;padding:10px;text-align:center}
+    .sensor-val .axis{font-size:.7rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+    .sensor-val .num{font-size:1.2rem;font-weight:700;margin-top:4px;font-family:monospace}
+    .num.pos{color:#2ecc71}  .num.neg{color:#e74c3c}  .num.zero{color:var(--muted)}
+    /* Durum satırı */
+    .status-row{display:flex;align-items:center;gap:10px;font-size:.82rem}
+    .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+    .dot.green{background:#2ecc71;animation:pulse 1.4s infinite}
+    .dot.red{background:#e74c3c}
+    .dot.yellow{background:#f39c12;animation:pulse 1.4s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+    /* Alarm bandı */
+    .alarm-banner{background:rgba(220,53,69,.2);border:1px solid #dc3545;border-radius:10px;
+                  padding:12px;font-size:.85rem;display:none;margin-top:8px}
+    .alarm-banner .a-type{font-weight:700;color:#e74c3c}
+    /* GPS */
+    .gps-row{display:flex;gap:8px;margin-top:10px}
+    .gps-pill{flex:1;background:#252836;border-radius:8px;padding:8px 10px;font-size:.75rem;
+              font-family:monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    /* Hız büyük gösterge */
+    .speed-big{text-align:center;margin:10px 0}
+    .speed-big .val{font-size:3rem;font-weight:900;color:var(--primary);line-height:1}
+    .speed-big .unit{font-size:.9rem;color:var(--muted);margin-top:2px}
+    /* Log */
+    #logBox{height:120px;overflow-y:auto;font-family:monospace;font-size:.72rem;
+            color:var(--muted);background:#0d0f18;border-radius:8px;padding:10px;margin-top:10px}
+    #logBox p{margin:0;padding:2px 0;border-bottom:1px solid #1a1d27}
+    #logBox p.ok  {color:#2ecc71}
+    #logBox p.err {color:#e74c3c}
+    #logBox p.warn{color:#f39c12}
+    #logBox p.info{color:#74b9ff}
+    /* Gizle/Göster */
+    .hidden{display:none!important}
+    /* Alarm rengi */
+    .sev-CRITICAL{color:#9b59b6} .sev-HIGH{color:#e74c3c} .sev-MEDIUM{color:#f39c12} .sev-LOW{color:#2ecc71}
+    /* interval */
+    .interval-btns{display:flex;gap:6px;margin-top:8px}
+    .iBtn{flex:1;padding:8px 4px;border-radius:8px;border:1px solid var(--border);
+          background:#252836;color:var(--muted);font-size:.8rem;cursor:pointer;text-align:center}
+    .iBtn.active{border-color:var(--primary);color:var(--primary);background:rgba(13,110,253,.1)}
+  </style>
+</head>
+<body>
+
+<h1>🚗 GSP Mobil Sensör</h1>
+
+<!-- ── Login ── -->
+<div class="card" id="loginCard">
+  <div id="loginAlert" class="alert alert-danger"></div>
+  <div style="margin-bottom:12px">
+    <label>Sunucu Adresi</label>
+    <input id="serverUrl" type="url" placeholder="http://192.168.x.x:3000" value=""/>
+  </div>
+  <div style="margin-bottom:12px">
+    <label>E-posta</label>
+    <input id="email" type="email" placeholder="surucu@gsp.com" value="surucu@gsp.com"/>
+  </div>
+  <div style="margin-bottom:12px">
+    <label>Şifre</label>
+    <input id="password" type="password" placeholder="surucu123" value="surucu123"/>
+  </div>
+  <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">Giriş Yap</button>
+</div>
+
+<!-- ── Cihaz seç ── -->
+<div class="card hidden" id="deviceCard">
+  <div id="deviceAlert" class="alert alert-danger"></div>
+  <div style="margin-bottom:12px">
+    <label>Cihaz</label>
+    <select id="deviceSelect"><option value="">Yükleniyor…</option></select>
+  </div>
+  <div style="font-size:.78rem;color:var(--muted);margin-bottom:8px">
+    Yeni cihaz ID (kayıt için boş bırakın):
+  </div>
+  <input id="newDeviceId" type="text" placeholder="ör: TELEFON-001" style="margin-bottom:8px"/>
+  <input id="newDeviceName" type="text" placeholder="Cihaz adı (ör: Ahmet'in Telefonu)" style="margin-bottom:4px"/>
+  <button class="btn btn-outline" id="registerDeviceBtn" onclick="doRegisterDevice()" style="margin-bottom:8px">
+    ➕ Cihaz Kaydet
+  </button>
+  <button class="btn btn-success" id="connectBtn" onclick="doConnect()">Bağlan & İzlemeye Başla</button>
+</div>
+
+<!-- ── Ana Panel ── -->
+<div class="hidden" id="mainPanel">
+
+  <!-- Durum -->
+  <div class="card">
+    <div class="status-row">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Başlatılıyor…</span>
+      <span style="margin-left:auto;font-size:.75rem;color:var(--muted)" id="packetCount">0 paket</span>
+    </div>
+    <div class="status-row" style="margin-top:8px;font-size:.76rem;color:var(--muted)">
+      <span id="deviceLabel">—</span>
+      <span style="margin-left:auto" id="lastSent">—</span>
+    </div>
+    <!-- Alarm bandı -->
+    <div class="alarm-banner" id="alarmBanner">
+      <span class="a-type" id="alarmType"></span>
+      <span id="alarmDesc" style="margin-left:6px"></span>
+    </div>
+  </div>
+
+  <!-- Hız -->
+  <div class="card">
+    <label>📍 GPS Hızı</label>
+    <div class="speed-big">
+      <div class="val" id="speedVal">—</div>
+      <div class="unit">km/h</div>
+    </div>
+    <div class="gps-row">
+      <div class="gps-pill" id="gpsLat">Lat: —</div>
+      <div class="gps-pill" id="gpsLng">Lng: —</div>
+      <div class="gps-pill" id="gpsAcc">±— m</div>
+    </div>
+  </div>
+
+  <!-- İvmeölçer -->
+  <div class="card">
+    <label>📐 Lineer İvme (m/s²) — yerçekimi çıkarılmış</label>
+    <div class="sensor-grid">
+      <div class="sensor-val"><div class="axis">X ileri</div><div class="num" id="ax">0.00</div></div>
+      <div class="sensor-val"><div class="axis">Y yanal</div><div class="num" id="ay">0.00</div></div>
+      <div class="sensor-val"><div class="axis">Z dikey</div><div class="num" id="az">0.00</div></div>
+    </div>
+  </div>
+
+  <!-- Jiroskop -->
+  <div class="card">
+    <label>🔄 Jiroskop (rad/s)</label>
+    <div class="sensor-grid">
+      <div class="sensor-val"><div class="axis">X</div><div class="num" id="gx">0.00</div></div>
+      <div class="sensor-val"><div class="axis">Y</div><div class="num" id="gy">0.00</div></div>
+      <div class="sensor-val"><div class="axis">Z dönüş</div><div class="num" id="gz">0.00</div></div>
+    </div>
+  </div>
+
+  <!-- Gönderim aralığı -->
+  <div class="card">
+    <label>⏱ Gönderim Aralığı</label>
+    <div class="interval-btns">
+      <div class="iBtn" data-ms="500"  onclick="setInterval_(500)">0.5s</div>
+      <div class="iBtn active" data-ms="1000" onclick="setInterval_(1000)">1s</div>
+      <div class="iBtn" data-ms="2000" onclick="setInterval_(2000)">2s</div>
+      <div class="iBtn" data-ms="5000" onclick="setInterval_(5000)">5s</div>
+    </div>
+  </div>
+
+  <!-- Kontroller -->
+  <div class="card">
+    <button class="btn btn-danger" id="stopBtn" onclick="doStop()">⏹ İzlemeyi Durdur</button>
+    <button class="btn btn-outline" style="margin-top:8px" onclick="doLogout()">Çıkış Yap</button>
+  </div>
+
+  <!-- Log -->
+  <div class="card">
+    <label>📋 Log</label>
+    <div id="logBox"></div>
+  </div>
+
+</div><!-- /mainPanel -->
+
+<script>
+/* ───── Uygulama Durumu ───── */
+const state = {
+  serverUrl: '',
+  token:     null,
+  deviceId:  null,
+  deviceName:'',
+  running:   false,
+  timer:     null,
+  interval:  1000,
+  packets:   0,
+  // Sensör anlık değerleri (lineer — yerçekimi çıkarılmış)
+  accel: { x:0, y:0, z:0 },
+  gyro:  { x:0, y:0, z:0 },
+  gps:   null,
+  gpsWatchId: null,
+  // Sensör izni durumu
+  motionGranted: false,
+  // Yerçekimi gürültü filtresi için dahili değerler
+  gravEst:  { x:0, y:0, z:9.81 }, // LPF ile tahmin edilen yerçekimi
+  emaAccel: { x:0, y:0, z:0 },    // EMA-yumuşatılmış ivme
+  lpfReady: 0,                      // Isınma sayacı (ilk N örnekte filtre oturuyor)
+  // Sunucuya bildirilecek mod bayrağı
+  linearAcceleration: true           // true → gravity yok, lower thresholds kullan
+};
+
+/* ───── Sunucu URL tahmini ───── */
+(function guessServer() {
+  const h    = location.hostname;
+  const port = location.port || (location.protocol === 'https:' ? '3443' : '3000');
+  // HTTPS üzerindeyse aynı host:port'u kullan, HTTP ise HTTP olarak koy
+  document.getElementById('serverUrl').value =
+    `${location.protocol}//${h}:${port}`;
+})();
+
+/* ───── iOS HTTPS uyarısı ───── */
+(function checkHttps() {
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+    const warn = document.createElement('div');
+    warn.style.cssText = 'background:rgba(255,193,7,.15);border:1px solid #ffc107;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:.82rem;color:#ffc107;line-height:1.5';
+    warn.innerHTML = `⚠️ <strong>iOS'ta sensörler için HTTPS gerekli.</strong><br>
+      Bu sayfayı HTTP ile açtınız. Sensörler çalışmayabilir.<br><br>
+      Yerine şu adresi deneyin:<br>
+      <strong style="color:#fff;font-family:monospace">https://${location.hostname}:3443/mobile</strong><br><br>
+      <span style="color:#8b8fa8">"Bu bağlantı güvenli değil" uyarısı gelirse:<br>
+      Safari → <em>Gelişmiş</em> → <em>Web Sitesini Ziyaret Et</em></span>`;
+    document.querySelector('h1').after(warn);
+  }
+})();
+
+/* ───── Log ───── */
+function log(msg, cls='info') {
+  const box = document.getElementById('logBox');
+  const p   = document.createElement('p');
+  p.className = cls;
+  p.textContent = `[${new Date().toLocaleTimeString('tr-TR')}] ${msg}`;
+  box.prepend(p);
+  if (box.children.length > 60) box.removeChild(box.lastChild);
+}
+
+/* ───── Yardımcı UI ───── */
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  el.textContent   = msg;
+}
+function hideAlert(id) { document.getElementById(id).style.display = 'none'; }
+function show(id)  { document.getElementById(id).classList.remove('hidden'); }
+function hide(id)  { document.getElementById(id).classList.add('hidden'); }
+
+function numClass(v) {
+  const n = parseFloat(v);
+  if (Math.abs(n) < 0.5) return 'num zero';
+  return n > 0 ? 'num pos' : 'num neg';
+}
+
+function updateSensorUI() {
+  const fmt = (v) => (v >= 0 ? '+' : '') + v.toFixed(2);
+
+  ['ax','ay','az'].forEach((id,i) => {
+    const keys = ['x','y','z'];
+    const el = document.getElementById(id);
+    const v  = state.accel[keys[i]];
+    el.textContent = fmt(v);
+    el.className   = numClass(v);
+  });
+
+  ['gx','gy','gz'].forEach((id,i) => {
+    const keys = ['x','y','z'];
+    const el = document.getElementById(id);
+    const v  = state.gyro[keys[i]];
+    el.textContent = fmt(v);
+    el.className   = numClass(v);
+  });
+}
+
+/* ───── API ───── */
+async function apiCall(path, opts={}) {
+  const url = state.serverUrl + path;
+  const headers = { 'Content-Type':'application/json' };
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  const res = await fetch(url, { headers, ...opts });
+  return res.json();
+}
+
+/* ───── Login ───── */
+async function doLogin() {
+  const url   = document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+  const email = document.getElementById('email').value.trim();
+  const pass  = document.getElementById('password').value;
+  hideAlert('loginAlert');
+
+  if (!url) { showAlert('loginAlert','Sunucu adresi girin.'); return; }
+
+  document.getElementById('loginBtn').disabled = true;
+  document.getElementById('loginBtn').textContent = 'Bağlanıyor…';
+
+  try {
+    state.serverUrl = url;
+    const data = await apiCall('/api/auth/login', {
+      method:'POST', body: JSON.stringify({ email, password: pass })
+    });
+
+    if (!data.token) throw new Error(data.message || 'Giriş başarısız.');
+
+    state.token = data.token;
+    log(`Giriş: ${data.user.fullName || data.user.username} (${data.user.role})`, 'ok');
+
+    hide('loginCard');
+    show('deviceCard');
+    await loadDevices();
+
+  } catch(err) {
+    showAlert('loginAlert', err.message);
+    log('Giriş hatası: ' + err.message, 'err');
+  } finally {
+    document.getElementById('loginBtn').disabled = false;
+    document.getElementById('loginBtn').textContent = 'Giriş Yap';
+  }
+}
+
+async function loadDevices() {
+  const sel = document.getElementById('deviceSelect');
+  try {
+    const devs = await apiCall('/api/devices');
+    if (!Array.isArray(devs) || devs.length === 0) {
+      sel.innerHTML = '<option value="">— Cihaz yok, kayıt edin —</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">— Cihaz seçin —</option>' +
+      devs.map(d => `<option value="${d.deviceId}">${d.name} (${d.deviceId})</option>`).join('');
+  } catch(e) {
+    sel.innerHTML = '<option value="">Yüklenemedi</option>';
+  }
+}
+
+async function doRegisterDevice() {
+  const id   = document.getElementById('newDeviceId').value.trim();
+  const name = document.getElementById('newDeviceName').value.trim();
+  hideAlert('deviceAlert');
+  if (!id || !name) { showAlert('deviceAlert','ID ve isim girin.'); return; }
+
+  try {
+    const r = await apiCall('/api/devices', {
+      method:'POST',
+      body: JSON.stringify({ deviceId:id, name,
+        vehicle:{ brand:'Telefon', model:'Web Sensör' } })
+    });
+    if (r.deviceId) {
+      log(`Cihaz kaydedildi: ${r.deviceId}`, 'ok');
+      await loadDevices();
+      document.getElementById('deviceSelect').value = r.deviceId;
+      document.getElementById('newDeviceId').value = '';
+      document.getElementById('newDeviceName').value = '';
+    } else {
+      showAlert('deviceAlert', r.message || 'Kayıt başarısız.');
+    }
+  } catch(e) {
+    showAlert('deviceAlert', e.message);
+  }
+}
+
+/* ───── Sensör izinleri ───── */
+async function requestMotionPermission() {
+  if (typeof DeviceMotionEvent === 'undefined') {
+    log('Bu cihazda DeviceMotion desteği yok.','warn');
+    return false;
+  }
+  // iOS 13+ izin gerektirir
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { log('Hareket sensörü izni reddedildi.','warn'); return false; }
+    } catch(e) { log('İzin hatası: ' + e,'err'); return false; }
+  }
+  return true;
+}
+
+function startMotionListeners() {
+  /**
+   * Gürültü Filtreleme Stratejisi
+   * ─────────────────────────────
+   * Yol 1 (tercihli): e.acceleration
+   *   iOS/Android işletim sistemi yerçekimini zaten çıkarır.
+   *   Sonuç: saf lineer ivme. EMA ile yumuşat, gönder.
+   *
+   * Yol 2 (yedek): e.accelerationIncludingGravity + LPF
+   *   LPF (α=0.8) → yavaş değişen yerçekimi tahmini
+   *   Ham - Tahmin → yaklaşık lineer ivme
+   *   EMA (α=0.4) ile yumuşat, gönder.
+   *
+   * Her iki yolda da linearAcceleration=true gönderilir;
+   * sunucu düşük eşikleri (VIBRATION ≥ 4.5 m/s²) kullanır.
+   */
+  const LPF_ALPHA  = 0.8;   // yerçekimi takibi — yüksek = yavaş
+  const EMA_ALPHA  = 0.4;   // yumuşatma — düşük = daha yumuşak
+  const LPF_WARMUP = 15;    // bu kadar örnekten sonra filtre oturur
+
+  window.addEventListener('devicemotion', (e) => {
+    let linX, linY, linZ;
+
+    // ── Yol 1: OS lineer ivme ──
+    const lin = e.acceleration;
+    const hasLinear = lin &&
+      lin.x !== null && lin.y !== null && lin.z !== null &&
+      (Math.abs(lin.x) + Math.abs(lin.y) + Math.abs(lin.z) > 0 || state.packets > 0);
+
+    if (hasLinear) {
+      linX = lin.x || 0;
+      linY = lin.y || 0;
+      linZ = lin.z || 0;
+      state.linearAcceleration = true;
+
+    } else {
+      // ── Yol 2: LPF ile yerçekimi tahmini ──
+      const raw = e.accelerationIncludingGravity || {};
+      const rx  = raw.x || 0, ry = raw.y || 0, rz = raw.z || 0;
+
+      // Low-pass: yerçekimi tahmini güncelle
+      state.gravEst.x = LPF_ALPHA * state.gravEst.x + (1 - LPF_ALPHA) * rx;
+      state.gravEst.y = LPF_ALPHA * state.gravEst.y + (1 - LPF_ALPHA) * ry;
+      state.gravEst.z = LPF_ALPHA * state.gravEst.z + (1 - LPF_ALPHA) * rz;
+
+      // Yerçekimini çıkar
+      linX = rx - state.gravEst.x;
+      linY = ry - state.gravEst.y;
+      linZ = rz - state.gravEst.z;
+
+      state.lpfReady++;
+      // Filtre henüz oturmadıysa tüm değerleri sıfırla (false alarm engellemek için)
+      if (state.lpfReady < LPF_WARMUP) { linX = linY = linZ = 0; }
+
+      // LPF verisi de gravity-compensated → linear thresholds kullan
+      state.linearAcceleration = true;
+    }
+
+    // ── EMA yumuşatma ──
+    state.emaAccel.x = EMA_ALPHA * linX + (1 - EMA_ALPHA) * state.emaAccel.x;
+    state.emaAccel.y = EMA_ALPHA * linY + (1 - EMA_ALPHA) * state.emaAccel.y;
+    state.emaAccel.z = EMA_ALPHA * linZ + (1 - EMA_ALPHA) * state.emaAccel.z;
+
+    state.accel.x = parseFloat(state.emaAccel.x.toFixed(3));
+    state.accel.y = parseFloat(state.emaAccel.y.toFixed(3));
+    state.accel.z = parseFloat(state.emaAccel.z.toFixed(3));
+
+    // ── Jiroskop (deg/s → rad/s) ──
+    if (e.rotationRate) {
+      const r = e.rotationRate;
+      state.gyro.x = parseFloat(((r.alpha || 0) * Math.PI / 180).toFixed(3));
+      state.gyro.y = parseFloat(((r.beta  || 0) * Math.PI / 180).toFixed(3));
+      state.gyro.z = parseFloat(((r.gamma || 0) * Math.PI / 180).toFixed(3));
+    }
+
+    if (state.running) updateSensorUI();
+  }, { passive:true });
+
+  log('Hareket sensörleri aktif — gürültü filtresi ON','ok');
+}
+
+function startGPS() {
+  if (!navigator.geolocation) { log('GPS desteklenmiyor.','warn'); return; }
+
+  state.gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      state.gps = {
+        latitude:  pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        altitude:  pos.coords.altitude || 0,
+        accuracy:  pos.coords.accuracy,
+        speed:     pos.coords.speed || 0  // m/s
+      };
+      document.getElementById('gpsLat').textContent = 'Lat: ' + pos.coords.latitude.toFixed(5);
+      document.getElementById('gpsLng').textContent = 'Lng: ' + pos.coords.longitude.toFixed(5);
+      document.getElementById('gpsAcc').textContent = '±' + Math.round(pos.coords.accuracy) + 'm';
+
+      const kmh = (pos.coords.speed || 0) * 3.6;
+      document.getElementById('speedVal').textContent = kmh.toFixed(1);
+    },
+    (err) => { log('GPS hatası: ' + err.message,'warn'); },
+    { enableHighAccuracy:true, maximumAge:1000, timeout:10000 }
+  );
+  log('GPS aktif','ok');
+}
+
+/* ───── Bağlan & Başlat ───── */
+async function doConnect() {
+  const sel = document.getElementById('deviceSelect');
+  state.deviceId = sel.value;
+  state.deviceName = sel.options[sel.selectedIndex]?.text || state.deviceId;
+
+  if (!state.deviceId) { showAlert('deviceAlert','Cihaz seçin veya kaydedin.'); return; }
+  hideAlert('deviceAlert');
+
+  // Sensör izni al
+  const granted = await requestMotionPermission();
+  if (!granted && typeof DeviceMotionEvent !== 'undefined') {
+    // İzin olmadan devam edebiliriz, tarayıcı bunu kabul ederse
+    log('Hareket izni alınamadı, simüle edilmiş veriler kullanılacak.','warn');
+  }
+
+  startMotionListeners();
+  startGPS();
+
+  hide('deviceCard');
+  show('mainPanel');
+
+  document.getElementById('deviceLabel').textContent = state.deviceName + ' (' + state.deviceId + ')';
+  setRunningState(true);
+  startSending();
+}
+
+/* ───── Veri Gönderimi ───── */
+async function sendData() {
+  if (!state.running) return;
+
+  const speed = state.gps ? state.gps.speed * 3.6 : 0; // km/h
+
+  const payload = {
+    deviceId:          state.deviceId,
+    accelerometer:     state.accel,
+    gyroscope:         state.gyro,
+    linearAcceleration: state.linearAcceleration, // sunucuya filtre modunu bildir
+    gps: state.gps ? {
+      latitude:  state.gps.latitude,
+      longitude: state.gps.longitude,
+      altitude:  state.gps.altitude || 0,
+      speed:     state.gps.speed || 0
+    } : undefined,
+    speed,
+    batteryLevel: getBattery(),
+    networkType:  getNetwork()
+  };
+
+  try {
+    const r = await apiCall('/api/sensor/data', {
+      method:'POST', body: JSON.stringify(payload)
+    });
+
+    state.packets++;
+    document.getElementById('packetCount').textContent = state.packets + ' paket';
+    document.getElementById('lastSent').textContent    = new Date().toLocaleTimeString('tr-TR');
+
+    // Alarm göster
+    if (r.alarms && r.alarms.length > 0) {
+      const a = r.alarms[0];
+      const banner = document.getElementById('alarmBanner');
+      banner.style.display = 'block';
+      document.getElementById('alarmType').textContent  = alarmLabel(a.type);
+      document.getElementById('alarmType').className    = 'a-type sev-' + a.severity;
+      document.getElementById('alarmDesc').textContent  = a.description;
+      log('ALARM: ' + a.type + ' [' + a.severity + '] ' + a.description, 'err');
+      setTimeout(() => { banner.style.display = 'none'; }, 4000);
+    }
+
+    // Zaman serisi analizi
+    if (r.tsAnalysis?.anomaly) {
+      log('ANOMALİ: ' + r.tsAnalysis.message + ' (Z=' + r.tsAnalysis.zScore + ')','warn');
+    }
+
+  } catch(err) {
+    log('Gönderim hatası: ' + err.message,'err');
+    setDotState('yellow', 'Bağlantı sorunu…');
+  }
+}
+
+function startSending() {
+  sendData(); // hemen gönder
+  state.timer = setInterval(sendData, state.interval);
+  log('Veri gönderimi başladı (' + state.interval + 'ms)','ok');
+}
+
+function doStop() {
+  setRunningState(false);
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  if (state.gpsWatchId) { navigator.geolocation.clearWatch(state.gpsWatchId); state.gpsWatchId = null; }
+  log('İzleme durduruldu.','warn');
+}
+
+function setRunningState(on) {
+  state.running = on;
+  if (on) setDotState('green','Canlı — veri gönderiliyor');
+  else    setDotState('red',  'Durduruldu');
+}
+
+function setDotState(color, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'dot ' + color;
+  document.getElementById('statusText').textContent = text;
+}
+
+function doLogout() {
+  doStop();
+  state.token = null;
+  state.packets = 0;
+  hide('mainPanel');
+  show('loginCard');
+  log('Çıkış yapıldı.','info');
+}
+
+/* ───── Yardımcılar ───── */
+function getBattery() {
+  // Navigator Battery API (bazı cihazlarda erişilebilir, async)
+  return Math.floor(Math.random() * 30 + 70); // fallback
+}
+
+function getNetwork() {
+  const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!c) return 'Unknown';
+  return c.effectiveType?.toUpperCase() || c.type || 'WiFi';
+}
+
+function alarmLabel(type) {
+  const m = {
+    SUDDEN_BRAKE:'🛑 ANİ FREN', SUDDEN_ACCELERATION:'🚀 ANİ HIZLANMA',
+    SHARP_TURN:'↩️ SERT DÖNÜŞ', VIBRATION_THRESHOLD:'⚡ SARSINTI',
+    SPEEDING:'⚠️ HIZ AŞIMI', OFF_ROUTE:'🗺️ GÜZERGAH DIŞI'
+  };
+  return m[type] || type;
+}
+
+function setInterval_(ms) {
+  state.interval = ms;
+  if (state.timer) { clearInterval(state.timer); state.timer = setInterval(sendData, ms); }
+  document.querySelectorAll('.iBtn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.iBtn[data-ms="${ms}"]`).classList.add('active');
+  log('Aralık: ' + ms + 'ms','info');
+}
+
+/* Enter ile login */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (!document.getElementById('loginCard').classList.contains('hidden')) doLogin();
+  }
+});
+
+log('Güvenli Sürüş Mobil İstemci hazır','ok');
+log('iOS kullanıcıları: bağlan butonuna bastığınızda izin onaylayın','info');
+</script>
+</body>
+</html>

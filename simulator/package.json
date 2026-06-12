@@ -1,0 +1,17 @@
+{
+  "name": "guvenli-suruş-simulator",
+  "version": "1.0.0",
+  "description": "Mobil cihaz simülatörü — sensör verisi üretip sunucuya gönderir",
+  "main": "mobileSimulator.js",
+  "scripts": {
+    "start": "node mobileSimulator.js",
+    "brake":        "SCENARIO=brake node mobileSimulator.js",
+    "acceleration": "SCENARIO=acceleration node mobileSimulator.js",
+    "turn":         "SCENARIO=turn node mobileSimulator.js",
+    "vibration":    "SCENARIO=vibration node mobileSimulator.js"
+  },
+  "dependencies": {
+    "axios": "^1.6.8",
+    "dotenv": "^16.4.5"
+  }
+}
